@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.blend1
+.DS_Store
+shots/
+wrong-aisle-itch.zip
+tools/tts/.venv/
+tools/tts/models/
+tools/tts/samples/
+tools/blender/mpfb/
+__pycache__/
+trailer/*.mp4

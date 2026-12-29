@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><title>model check</title><style>html,body{margin:0;background:#111}</style></head>
+<body><script type="module">
+// Dev-only: shows one GLB the way the game loads it (src/world/character.ts). Used by tools/model-shot.mjs.
+//   ?m=models/people/owner.glb&d=<camera distance>&y=<look height>&r=<turn, rad>&anim=<action>&t=<seconds>&dark=1
+import * as THREE from "three";
+import { loadCharacter } from "../src/world/character.ts";
+const q = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15161a);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 50);
+const dist = Number(q.get("d") ?? 4.2), y = Number(q.get("y") ?? 1.0);
+cam.position.set(0, y + 0.1, dist);
+cam.lookAt(0, y, 0);
+if (q.get("dark") === "1") {
+  // Like the game after the power cut: only a torch from the camera.
+  scene.add(new THREE.HemisphereLight(0x3a4038, 0x0c0d0a, 0.12));
+  const torch = new THREE.SpotLight(0xfff4e0, 34, 30, 0.5, 0.4, 1.25);
+  torch.position.copy(cam.position).add(new THREE.Vector3(0.18, -0.2, 0));
+  torch.target.position.set(0, y, 0);
+  scene.add(torch, torch.target);
+} else {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x333344, 0.8));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(1.5, 3, 3);
+  scene.add(sun);
+}
+const c = await loadCharacter(`../${q.get("m")}`);
+if (!c) window.__done = { error: "load failed" };
+else {
+  c.root.rotation.y = Number(q.get("r") ?? 0);
+  scene.add(c.root);
+  const anim = q.get("anim");
+  if (anim && c.actions.get(anim)) {
+    c.actions.get(anim).play();
+    c.mixer.update(Number(q.get("t") ?? 0.5));
+  }
+  let tris = 0;
+  for (const m of c.meshes) tris += m.geometry.index ? m.geometry.index.count / 3 : 0;
+  renderer.render(scene, cam);
+  window.__done = { tris, meshes: c.meshes.length, actions: [...c.actions.keys()], bones: c.bones.size };
+}
+</script></body></html>

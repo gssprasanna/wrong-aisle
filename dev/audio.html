@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wrong Aisle: sound check</title>
+    <style>
+      body { background: #111; color: #ddd; font: 14px system-ui, sans-serif; margin: 2rem; max-width: 52rem; }
+      button { margin: 0.2rem; padding: 0.4rem 0.8rem; background: #222; color: #ddd; border: 1px solid #555; cursor: pointer; }
+      button.on { background: #5a3; color: #000; }
+      h2 { margin: 1.2rem 0 0.3rem; font-size: 1rem; color: #9b9; }
+      label { display: block; margin: 0.4rem 0; }
+      input[type="range"] { width: 20rem; vertical-align: middle; }
+      #status { color: #999; margin-left: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Sound check</h1>
+    <button id="unlock">Unlock audio (Start)</button><span id="status">locked</span>
+    <h2>Levels</h2>
+    <label>Master <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+    <label>Source left/right (m) <input id="x" type="range" min="-8" max="8" step="0.1" value="0" /></label>
+    <h2>Loops (positional, in front of you)</h2>
+    <div id="loops"></div>
+    <h2>One-shots (flat)</h2>
+    <div id="shots"></div>
+    <h2>One-shots at the slider position</h2>
+    <div id="shotsAt"></div>
+    <h2>Game events (through the EventBus)</h2>
+    <div id="events"></div>
+    <script type="module" src="./audio.ts"></script>
+  </body>
+</html>
