@@ -28,6 +28,7 @@ View them all: `npm run dev`, then open `/dev/models.html` (dev only, not in the
 | ravi_sitting | 55488 | 596 | 0.65 x 1.08 x 0.98 | faces +Z; back touches wall plane at z = -0.27 (wall behind him, on -Z); floor centre | Ravi slumped against a wall, red vest, name tag on chest |
 | cash_register | 30224 | 228 | 0.40 x 0.40 x 0.36 | drawer and keys face +Z; base centre | Till on the counter |
 | wall_phone | 36504 | 280 | 0.22 x 0.12 x 0.48 | back plate at z = 0, body projects to +Z; origin = plate centre | Mount on a wall, rotate to face the room |
+| desk_phone | 263332 | 4564 | 0.26 x 0.21 x 0.093 | keypad faces +Z; base centre; display window at (-0.058, 0.035, 0.026); one 192x256 digit texture on the keys | Shop desk phone (arched handset in two saddles, coiled cord from the left cup) |
 | shopping_cart | 59228 | 840 | 0.64 x 0.99 x 0.96 | handle at -Z (rolls toward +Z); floor centre | Cart in aisle |
 | wet_floor_sign | 10260 | 72 | 0.30 x 0.36 x 0.59 | mark on the +Z panel; floor centre | Floor sign |
 | mop_bucket | 31304 | 388 | 0.50 x 0.87 x 1.20 | wringer at -Z, mop leans at +Z | Janitor prop |

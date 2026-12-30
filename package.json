@@ -12,7 +12,8 @@
     "shots": "node tools/screenshot.mjs",
     "models": "/Applications/Blender.app/Contents/MacOS/Blender --background --python tools/blender/build_all.py",
     "zip": "cd dist && rm -f ../wrong-aisle-itch.zip && zip -qr ../wrong-aisle-itch.zip .",
-    "voices": "tools/tts/.venv/bin/python tools/tts/make_voices.py"
+    "voices": "tools/tts/.venv/bin/python tools/tts/make_voices.py",
+    "sfx": "python3 tools/sfx/make_sfx.py"
   },
   "dependencies": {
     "postprocessing": "^6.39.6",

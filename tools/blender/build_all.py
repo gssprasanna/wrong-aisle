@@ -403,7 +403,232 @@ def build_cardboard_boxes():
         box(f"BOX_c_sflap_{sx}", (0.12, d, t), (ox + sx * (w / 2 + 0.05), oy, h + 0.02), card2, rot=(0, sx * math.radians(25), 0))
 
 
+GLYPHS = {
+    "0": (".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."),
+    "1": ("..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."),
+    "2": (".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"),
+    "3": ("#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."),
+    "4": ("...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."),
+    "5": ("#####", "#....", "####.", "....#", "....#", "#...#", ".###."),
+    "6": ("..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."),
+    "7": ("#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."),
+    "8": (".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."),
+    "9": (".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."),
+    "*": ("..#..", "#.#.#", ".###.", "..#..", ".###.", "#.#.#", "..#.."),
+    "#": (".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."),
+}
+KEY_ROWS = ("123", "456", "789", "*0#")
+KEY_RGB = (0.12, 0.12, 0.13)  # linear; the legend atlas background must match it
+
+
+def _srgb(c):
+    return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+
+
+def keypad_image():
+    """192x256 atlas, 3 columns x 4 rows of 64 px cells: light digits on the key colour."""
+    w, h = 192, 256
+    bg = [_srgb(c) for c in KEY_RGB] + [1.0]
+    fg = [0.86, 0.85, 0.8, 1.0]
+    px = [bg[i % 4] for i in range(w * h * 4)]
+    for r, row in enumerate(KEY_ROWS):
+        for c, ch in enumerate(row):
+            ox, oy = c * 64 + 19, (3 - r) * 64 + 11  # glyph box 25 x 42, centred in the cell
+            for gy, line in enumerate(GLYPHS[ch]):
+                for gx, on in enumerate(line):
+                    if on != "#":
+                        continue
+                    for dy in range(6):
+                        for dx in range(5):
+                            x, y = ox + gx * 5 + dx, oy + (6 - gy) * 6 + dy
+                            i = (y * w + x) * 4
+                            px[i:i + 4] = fg
+    img = bpy.data.images.new("phone_keys", w, h)
+    img.pixels.foreach_set(px)
+    img.pack()
+    img.file_format = "PNG"
+    return img
+
+
+def textured_mat(name, img):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 0.4
+    t = m.node_tree.nodes.new("ShaderNodeTexImage")
+    t.image = img
+    t.interpolation = "Linear"
+    m.node_tree.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def key_button(name, size, loc, rot, m_key, m_legend, cell):
+    """Bevelled key whose top face carries one cell of the legend atlas."""
+    import bmesh
+    w, d, h = size
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= w
+        v.co.y *= d
+        v.co.z *= h
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.0012, segments=1, affect="EDGES")
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        if f.normal.z > 0.9:
+            f.material_index = 1
+            c, r = cell
+            for lp in f.loops:
+                lp[uv].uv = (c / 3 + (lp.vert.co.x / w + 0.5) / 3, (3 - r) / 4 + (lp.vert.co.y / d + 0.5) / 4)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.location, o.rotation_euler = loc, rot
+    bpy.context.view_layer.objects.active = o
+    o.data.materials.append(m_key)
+    o.data.materials.append(m_legend)
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    return o
+
+
+def build_desk_phone():
+    """Classic 1990s corded desk phone, 0.22 x 0.20 x ~0.09 m. Front (keypad) toward -Y (glTF +Z)."""
+    plastic = mat("MAT_phone_plastic", (0.62, 0.56, 0.42), 0.4)
+    cordm = mat("MAT_phone_cord", (0.6, 0.54, 0.4), 0.5)
+    dark = mat("MAT_phone_trim", (0.05, 0.05, 0.055), 0.5)
+    keys = mat("MAT_phone_keys", KEY_RGB, 0.4)
+    fn = mat("MAT_phone_fnkeys", (0.3, 0.29, 0.27), 0.45)
+    glass = mat("MAT_phone_glass", (0.01, 0.025, 0.015), 0.15)
+    legend = textured_mat("MAT_phone_legend", keypad_image())
+    th = math.atan2(0.018, 0.13)  # keypad slope: front edge lower than the back
+    cs, sn = math.cos(th), math.sin(th)
+
+    def on_slope(x, s, off):
+        """Point at slope distance s from the front edge, `off` metres along the surface normal."""
+        return (x, -0.10 + s * cs - off * sn, 0.022 + s * sn + off * cs)
+
+    # base: profile in YZ extruded along X, then bevelled
+    prof = [(-0.10, 0.0), (0.10, 0.0), (0.10, 0.040), (0.03, 0.040), (-0.10, 0.022)]
+    verts = [(-0.11, y, z) for y, z in prof] + [(0.11, y, z) for y, z in prof]
+    n = len(prof)
+    faces = [list(range(n))[::-1], list(range(n, 2 * n))]
+    faces += [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+    me = bpy.data.meshes.new("PHONE_base")
+    me.from_pydata(verts, [], faces)
+    me.update()
+    base = bpy.data.objects.new("PHONE_base", me)
+    bpy.context.collection.objects.link(base)
+    bpy.context.view_layer.objects.active = base
+    base.data.materials.append(plastic)
+    md = base.modifiers.new("bevel", "BEVEL")
+    md.width, md.segments, md.limit_method = 0.005, 2, "ANGLE"
+    bpy.ops.object.modifier_apply(modifier="bevel")
+    bpy.ops.object.shade_smooth()
+    base.data.polygons.foreach_set("use_smooth", [False] * len(base.data.polygons))
+    # keypad plate, display window, function keys
+    box("PHONE_plate", (0.068, 0.08, 0.003), on_slope(0.04, 0.062, 0.0), dark, rot=(th, 0, 0))
+    box("PHONE_lcd_window", (0.054, 0.024, 0.003), on_slope(-0.058, 0.075, 0.0005), glass, rot=(th, 0, 0))
+    box("PHONE_lcd_bezel", (0.062, 0.032, 0.002), on_slope(-0.058, 0.075, -0.0003), dark, rot=(th, 0, 0))
+    for i in range(3):
+        box(f"PHONE_fn_{i}", (0.017, 0.011, 0.005), on_slope(-0.083 + i * 0.025, 0.035, 0.002), fn, rot=(th, 0, 0))
+    # 4 x 3 keypad
+    for r in range(4):
+        for c in range(3):
+            loc = on_slope(0.04 + (c - 1) * 0.019, 0.062 + (1.5 - r) * 0.0185, 0.0035)
+            key_button(f"PHONE_key_{KEY_ROWS[r][c]}", (0.0145, 0.0135, 0.006), loc, (th, 0, 0), keys, legend, (c, r))
+    # ---- handset: arched swept grip + two tilted cups, resting in two saddles on the rear platform
+    def soften(o, bevel=None):
+        """Smooth shading with hard edges kept where faces meet at a sharp angle."""
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        if bevel:
+            md = o.modifiers.new("bev", "BEVEL")
+            md.width, md.segments, md.limit_method, md.angle_limit = bevel, 2, "ANGLE", math.radians(40)
+            bpy.ops.object.modifier_apply(modifier="bev")
+        for p in o.data.polygons:
+            p.use_smooth = True
+        md = o.modifiers.new("split", "EDGE_SPLIT")
+        md.use_edge_angle, md.split_angle = True, math.radians(50)
+        bpy.ops.object.modifier_apply(modifier="split")
+
+    HY, PHI, ZB = 0.065, 0.14, 0.047  # handset centre line y, cup lean (rad), cup seat height
+    for sx in (-1, 1):
+        axis = Vector((-math.sin(PHI) * sx, 0, math.cos(PHI)))
+        pivot = Vector((sx * 0.083, HY, ZB))
+        rot = (0, -PHI * sx, 0)
+        # saddle: a tilted collar rising out of the platform with a raised rim the cup rests on
+        cyl(f"PHONE_saddle_{sx}", 0.0245, 0.03, pivot - axis * 0.0153, plastic, rot=rot, verts=20)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.0245, minor_radius=0.0035, major_segments=20, minor_segments=6, location=pivot, rotation=rot)
+        _finish(bpy.context.active_object, f"PHONE_rim_{sx}", plastic)
+        # cup (earpiece on +X, mouthpiece on -X): wider at the rim, rounded top
+        cup = cyl(f"PHONE_cup_{sx}", 0.025, 0.033, pivot + axis * 0.0205, plastic, rot=rot, verts=20, r2=0.0215)
+        soften(cup, 0.005)
+        # perforated grille disc on the underside, with a few holes picked out as dark pegs
+        cyl(f"PHONE_grille_{sx}", 0.0165, 0.0025, pivot + axis * 0.0022, dark, rot=rot, verts=14)
+    # grip: rounded-oval section swept along an arch (high in the middle, falling into the cups)
+    stations, ring = 26, 12
+    gverts, gfaces = [], []
+    for i in range(stations):
+        x = -0.089 + 0.178 * i / (stations - 1)
+        zc = lambda xx: 0.071 + 0.0105 * (1 - (xx / 0.082) ** 2)
+        s = (zc(x + 0.001) - zc(x - 0.001)) / 0.002
+        nz = Vector((-s, 0, 1)).normalized()
+        mid = 1 - (x / 0.089) ** 2
+        ry, rz = 0.0118 + 0.0012 * mid, 0.0098 + 0.0012 * mid
+        for k in range(ring):
+            a = 2 * math.pi * k / ring
+            v = Vector((x, HY, zc(x))) + Vector((0, 1, 0)) * (ry * math.cos(a)) + nz * (rz * math.sin(a))
+            gverts.append(tuple(v))
+    for i in range(stations - 1):
+        for k in range(ring):
+            a, b = i * ring + k, i * ring + (k + 1) % ring
+            gfaces.append([a, b, b + ring, a + ring])
+    gfaces.append(list(range(ring))[::-1])
+    gfaces.append([(stations - 1) * ring + k for k in range(ring)])
+    gme = bpy.data.meshes.new("PHONE_grip")
+    gme.from_pydata(gverts, [], gfaces)
+    gme.update()
+    grip = bpy.data.objects.new("PHONE_grip", gme)
+    bpy.context.collection.objects.link(grip)
+    grip.data.materials.append(plastic)
+    soften(grip)
+    # hook-switch prongs: touch the underside of the grip, so the handset is held on them
+    for sx in (-1, 1):
+        px = sx * 0.045
+        top = 0.071 + 0.0105 * (1 - (px / 0.082) ** 2) - 0.0098 + 0.0006
+        cyl(f"PHONE_prong_{sx}", 0.0042, top - 0.040, (px, HY, (top + 0.040) / 2), plastic, verts=8)
+    # coiled cord: from the mouthpiece cup (-X) round the front-left to a jack on the base side
+    a = Vector((-0.112, 0.062, 0.064))
+    b = Vector((-0.1165, 0.02, 0.022))
+    c = Vector((-0.17, 0.055, 0.004))
+    limb("PHONE_boot", (-0.1, 0.062, 0.064), tuple(a), 0.0055, plastic, verts=8)
+    box("PHONE_jack", (0.008, 0.016, 0.014), (-0.113, 0.02, 0.022), dark)
+    N = 200
+    pts = [(1 - t) ** 2 * a + 2 * (1 - t) * t * c + t * t * b for t in (i / N for i in range(N + 1))]
+    segs, turns = 96, 8
+    prev = None
+    for i in range(segs + 1):
+        t = i / segs
+        p = pts[min(N, int(t * N))]
+        q = pts[min(N, int(t * N) + 1)]
+        tan = (q - p).normalized() if q != p else Vector((0, 1, 0))
+        nrm = tan.cross(Vector((0, 0, 1))).normalized()
+        bn = tan.cross(nrm)
+        amp = 0.008 * min(1.0, t / 0.06, (1 - t) / 0.06)
+        ang = t * turns * 2 * math.pi
+        cur = p + nrm * math.cos(ang) * amp + bn * math.sin(ang) * amp
+        if prev is not None:
+            limb(f"PHONE_coil_{i}", prev, cur, 0.003, cordm, verts=6)
+        prev = cur
+
+
 MODELS = {
+    "desk_phone": build_desk_phone,
     "figure_stand": lambda: build_figure(False),
     "figure_reach": lambda: build_figure(True),
     "ravi_sitting": build_ravi,
@@ -415,9 +640,9 @@ MODELS = {
     "cardboard_boxes": build_cardboard_boxes,
 }
 # triangle budgets from the brief
-BUDGET = {"figure_stand": 8000, "figure_reach": 8000, "ravi_sitting": 8000}
+BUDGET = {"desk_phone": 6000, "figure_stand": 8000, "figure_reach": 8000, "ravi_sitting": 8000}
 # props keep their parts as separate named nodes except the high-part-count ones
-MERGE = {"shopping_cart": "CART", "cardboard_boxes": "BOX", "mop_bucket": "BUCKET"}
+MERGE = {"shopping_cart": "CART", "cardboard_boxes": "BOX", "mop_bucket": "BUCKET", "desk_phone": "PHONE"}
 
 
 def main():

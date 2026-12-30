@@ -5,6 +5,7 @@ import { loadModel } from "./models";
 export const GAME_MODELS = [
   "cash_register",
   "wall_phone",
+  "desk_phone",
   "shopping_cart",
   "wet_floor_sign",
   "figure_stand",

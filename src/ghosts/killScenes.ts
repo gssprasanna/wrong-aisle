@@ -9,7 +9,7 @@ import type { GhostRig } from "./models";
 export const KILL_SECONDS = 2.5;
 
 export interface KillHooks {
-  sfx(kind: "grab" | "crunch" | "neckCrack" | "drag" | "bodyFall" | "screech"): void;
+  sfx(kind: "grab" | "crunch" | "neckCrack" | "drag" | "bodyFall" | "screech" | "killClerk" | "killListener" | "killMannequin"): void;
   scare(): void;
 }
 
@@ -251,6 +251,7 @@ export class KillScene {
       // Its face comes down to inches from the lens, milky eyes in the frame.
       this.headTo(rig, b.x + b.fx * lerp(1.2, 0.34, lunge), b.y + lerp(0.2, -0.02, lunge), b.z + b.fz * lerp(1.2, 0.34, lunge));
     }
+    this.once("voice", 0.1, () => this.hooks.sfx("killClerk"));
     this.once("grab", 0.4, () => {
       this.hooks.sfx("grab");
       this.hooks.scare();
@@ -332,6 +333,7 @@ export class KillScene {
       this.hooks.sfx("crunch");
       this.hooks.scare();
     });
+    this.once("voice", 0.05, () => this.hooks.sfx("killListener"));
     this.once("screech", 0.4, () => this.hooks.sfx("screech"));
 
     const hit = ramp(t, 0.8, 0.9);
@@ -378,6 +380,7 @@ export class KillScene {
     // The face is just above the lens, looking straight into it.
     this.headTo(rig, b.x + b.fx * lerp(0.62, 0.42, grip), b.y + 0.04 - 0.1 * grip, b.z + b.fz * lerp(0.62, 0.42, grip));
     o.flare.intensity = 0.7 + ramp(t, 0.35, 0.6) * 0.5;
+    this.once("voice", 0.42, () => this.hooks.sfx("killMannequin"));
     this.once("grab", 0.7, () => this.hooks.sfx("grab"));
 
     // 1.2: sharp crack, the view snaps sideways and its head tilts the same way.

@@ -10,3 +10,4 @@ tools/tts/samples/
 tools/blender/mpfb/
 __pycache__/
 trailer/*.mp4
+tools/sfx/src/

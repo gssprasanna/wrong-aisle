@@ -83,13 +83,22 @@ const HEART_CHASE = 0.7;
 const HEART_HOLD = 0.55;
 const PANT_VOLUME = 0.6;
 
+/**
+ * Recorded creature sounds (public/audio/sfx/<kind>.mp3, cut by `npm run sfx` from a CC-BY horror library). Each file
+ * is used in place of the synthesized sound of the same kind; if a file fails to load, the synth version plays instead.
+ */
+export const SFX_FILES: readonly SoundKind[] = [
+  "stinger1", "stinger2", "stinger3", "screech", "crunch", "neckCrack",
+  "clerkLoop", "listenerLoop", "mannequinLoop", "killClerk", "killListener", "killMannequin",
+];
+
 /** Build order for unlock(): what the player hears first goes first. */
 const BUILD_ORDER: SoundKind[] = [
   "lightHum", "freezerHum", "rain", "footstep", "ownerMumble", "shutterRoll", "shutterClank", "powerCut",
   "drawerSlide", "paper", "phoneRing", "radioVoice", "lineDead", "keyJingle", "door", "doorCreak", "knock", "muffledHelp",
   "raviVoice", "keypadBeep", "rollerDoor", "heartbeat", "pant", "breathHold", "gasp", "raviScream",
   "clerkLoop", "listenerLoop", "mannequinLoop", "flicker", "stinger1", "stinger2", "stinger3",
-  "grab", "crunch", "neckCrack", "drag", "bodyFall", "screech", "metalThud", "shelfCreak", "doorSlam", "endEscape", "endAlone",
+  "grab", "crunch", "neckCrack", "drag", "bodyFall", "screech", "killClerk", "killListener", "killMannequin", "metalThud", "shelfCreak", "doorSlam", "endEscape", "endAlone",
 ];
 
 class Loop implements LoopHandle {
@@ -273,6 +282,8 @@ export class AudioManager {
 
   private async doUnlock(): Promise<void> {
     await this.ctx.resume().catch(() => undefined);
+    // Fetch the recorded sounds first; build() then finds them in the cache and skips the synth.
+    await this.loadFiles();
     for (const kind of BUILD_ORDER) {
       this.build(kind);
       // Yield between buffers so the page keeps painting.
@@ -394,6 +405,21 @@ export class AudioManager {
   }
 
   // ------------------------------------------------------------ internals
+
+  private async loadFiles(): Promise<void> {
+    const base = `${import.meta.env.BASE_URL}audio/sfx/`;
+    await Promise.all(
+      SFX_FILES.map(async (kind) => {
+        try {
+          const res = await fetch(`${base}${kind}.mp3`);
+          if (!res.ok) return;
+          this.buffers.set(kind, await this.ctx.decodeAudioData(await res.arrayBuffer()));
+        } catch {
+          // Missing or undecodable: build() falls back to the synth sound.
+        }
+      }),
+    );
+  }
 
   /** Cached buffer, building it now if needed. */
   buffer(kind: SoundKind): AudioBuffer {

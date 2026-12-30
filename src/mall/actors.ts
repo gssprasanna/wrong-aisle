@@ -9,6 +9,7 @@ import { LOCKERS, STALLS } from "./rooms";
 import { signQuad } from "./shop";
 import { ROLLER_H, SHUTTER_H } from "./shell";
 import { easeIn, easeInOut, Tweens } from "./tween";
+import { swapInModel } from "../world/modelSwap";
 import { glowTex, makeTex } from "./paint";
 
 const DOOR_COLOR: Record<string, number> = {
@@ -217,21 +218,25 @@ export class Actors {
       // handset lying in the cradle
       box(0.05, 0.035, 0.22, 0.0, 0.07, -0.02, 0xdad2bc), box(0.06, 0.05, 0.06, 0, 0.065, 0.1, 0xdad2bc), box(0.06, 0.05, 0.06, 0, 0.065, -0.14, 0xdad2bc),
     ];
-    g.add(new THREE.Mesh(mergeNormalized(parts), c.mats.vc), hitBox("PHONE_hit", 0.32, 0.2, 0.3, 0, 0.08, 0));
+    // Code-built placeholder, hidden once the Blender desk_phone model has loaded (LCD and glow stay).
+    const body = new THREE.Mesh(mergeNormalized(parts), c.mats.vc);
+    body.name = "PHONE_body";
+    g.add(body, hitBox("PHONE_hit", 0.32, 0.2, 0.3, 0, 0.08, 0));
     // The base's little LCD runs on its own battery: after the power cut it is the only light on the
     // desk, just enough to make out the drawers. Created once and never removed (constant light count).
     const lcd = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.07, 0.025),
+      new THREE.PlaneGeometry(0.048, 0.018),
       new THREE.MeshBasicMaterial({ color: 0x7dffb0, fog: false }),
     );
     lcd.name = "PHONE_lcd";
-    lcd.rotation.x = -Math.PI / 2 + 0.5;
-    lcd.position.set(0.06, 0.053, 0.06);
+    lcd.rotation.x = -Math.PI / 2 + 0.1376; // follows the slope of desk_phone's top
+    lcd.position.set(-0.058, 0.0348, 0.0261); // on the model's display window
     const glow = new THREE.PointLight(0x6dffa0, 0.09, 1.6, 1.6);
     glow.name = "PHONE_glow";
-    glow.position.set(0.05, 0.12, 0.12);
+    glow.position.set(-0.05, 0.12, 0.1);
     g.add(lcd, glow);
     c.root.add(g);
+    swapInModel(body, "desk_phone");
     c.named.set("PHONE", g);
     this.phone = g;
   }

@@ -309,6 +309,8 @@ export type SoundKind =
   | "breathHold" | "gasp" | "raviScream"
   // kill scenes (played by the ghost system through `sfx`)
   | "grab" | "crunch" | "neckCrack" | "drag" | "bodyFall" | "screech"
+  // the ghosts' kill lines (recorded creature sounds in public/audio/sfx; the synth screech is only the fallback)
+  | "killClerk" | "killListener" | "killMannequin"
   // endings
   | "endEscape" | "endAlone";
 
@@ -362,6 +364,9 @@ export const SOUNDS: Record<SoundKind, SoundDef> = {
   drag: { duration: 2.4, loop: false, make: (sr, s) => drag(sr, s) },
   bodyFall: { duration: 1, loop: false, make: (sr, s) => bodyFall(sr, s) },
   screech: { duration: 1.5, loop: false, make: (sr, s) => screech(sr, s) },
+  killClerk: { duration: 1.5, loop: false, make: (sr, s) => screech(sr, s) },
+  killListener: { duration: 1.5, loop: false, make: (sr, s) => screech(sr, s + 1) },
+  killMannequin: { duration: 1.5, loop: false, make: (sr, s) => screech(sr, s + 2) },
   endEscape: { duration: 6, loop: false, make: (sr) => ending(sr, "escape") },
   endAlone: { duration: 6, loop: false, make: (sr) => ending(sr, "alone") },
 };
